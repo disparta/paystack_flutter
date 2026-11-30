@@ -1,5 +1,4 @@
 {
-  "originHash" : "6e8cb66d6916469988846e004530ed258adc3f099a11f76a76553f198b4e93fa",
   "pins" : [
     {
       "identity" : "nwwebsocket",
@@ -15,8 +14,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PaystackHQ/paystack-sdk-ios.git",
       "state" : {
-        "revision" : "f1311e5f80fa36b8b0625581cc10860157998f61",
-        "version" : "0.0.4"
+        "revision" : "28059ae17e95838baeb8868ce3807a5a61c77b3d",
+        "version" : "1.0.0"
       }
     },
     {
@@ -38,5 +37,5 @@
       }
     }
   ],
-  "version" : 3
+  "version" : 2
 }

@@ -12,7 +12,7 @@ let package = Package(
         .library(name: "paystack-flutter-sdk", targets: ["paystack_flutter_sdk"])
     ],
     dependencies: [
-        .package(url: "https://github.com/PaystackHQ/paystack-sdk-ios.git", .upToNextMajor(from: "0.0.4")),
+        .package(url: "https://github.com/PaystackHQ/paystack-sdk-ios.git", .upToNextMajor(from: "1.0.0")),
     ],
     targets: [
         .target(
