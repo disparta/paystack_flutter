@@ -15,13 +15,13 @@ import org.mockito.Mockito
 
 internal class PaystackSDKPluginTest {
   @Test
-  fun onMethodCall_getPlatformVersion_returnsExpectedValue() {
+  fun onMethodCall_initializeWithoutPublicKey_returnsError() {
     val plugin = PaystackSDKPlugin()
 
-    val call = MethodCall("getPlatformVersion", null)
+    val call = MethodCall("initialize", null)
     val mockResult: MethodChannel.Result = Mockito.mock(MethodChannel.Result::class.java)
     plugin.onMethodCall(call, mockResult)
 
-    Mockito.verify(mockResult).success("Android " + android.os.Build.VERSION.RELEASE)
+    Mockito.verify(mockResult).error("INVALID_ARGUMENT", "Missing public key", null)
   }
 }

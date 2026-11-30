@@ -9,11 +9,12 @@ A [Paystack](https://paystack.com) plugin for accepting payments in your Flutter
 
 ## Requirements
 Paystack Flutter SDK builds upon the recent patterns in the Android and iOS, thus your app should target:
-- Flutter >= 3.4.0
+- Flutter >= 3.44.0 (Dart >= 3.12.0)
 - iOS >= 15
 - Android 
   - Minimum SDK: 24
   - Compile SDK: 37 or later
+  - Kotlin compiler compatible with the native SDK's Kotlin 2.4 dependencies. The example uses Kotlin 2.4.10. [Example Gradle configuration](example/android/build.gradle.kts)
 
 > [!IMPORTANT]
 >
