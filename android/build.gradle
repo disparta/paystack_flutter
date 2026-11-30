@@ -9,6 +9,7 @@ allprojects {
 }
 
 apply plugin: 'com.android.library'
+apply from: 'paystack-core-1.0.0.gradle'
 
 android {
     namespace = 'com.paystack.paystack_sdk'

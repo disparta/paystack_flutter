@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Fix Android checkout startup when Paystack SDK 1.0.0 receives a numeric transaction ID.
 * Migrate the Android plugin to built-in Kotlin for AGP 9.
 * Raise the minimum supported SDKs to Flutter 3.44 and Dart 3.12.
 

@@ -1,0 +1,117 @@
+import groovy.transform.CompileStatic
+import org.gradle.api.artifacts.transform.CacheableTransform
+import org.gradle.api.artifacts.transform.InputArtifact
+import org.gradle.api.artifacts.transform.TransformAction
+import org.gradle.api.artifacts.transform.TransformOutputs
+import org.gradle.api.artifacts.transform.TransformParameters
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+import org.gradle.api.attributes.Category
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.AbstractInsnNode
+import org.objectweb.asm.tree.ClassNode
+import org.objectweb.asm.tree.MethodInsnNode
+import org.objectweb.asm.tree.MethodNode
+
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+// Both the plugin and the consuming app resolve Paystack's AAR. Keep its published
+// metadata and transitive dependencies, and transform only paystack-core 1.0.0.
+def artifactType = ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE
+def unpatchedAar = 'paystack-core-1.0.0-aar'
+rootProject.allprojects { target ->
+    target.dependencies {
+        components.withModule('com.paystack.android:paystack-core') { component ->
+            if (component.id.version == '1.0.0') {
+                component.allVariants { variant ->
+                    variant.attributes { attributes ->
+                        if (attributes.getAttribute(Category.CATEGORY_ATTRIBUTE)?.name == Category.LIBRARY) {
+                            attributes.attribute(artifactType, unpatchedAar)
+                        }
+                    }
+                }
+            }
+        }
+        registerTransform(PatchPaystackCore) {
+            from.attribute(artifactType, unpatchedAar)
+            to.attribute(artifactType, 'aar')
+        }
+    }
+}
+
+@CacheableTransform
+@CompileStatic
+abstract class PatchPaystackCore implements TransformAction<TransformParameters.None> {
+    private static final String MODEL = 'com/paystack/android/core/api/models/AccessCodeData'
+    private static final String DECODER = 'kotlinx/serialization/encoding/CompositeDecoder'
+    private static final String STRING_ELEMENT = '(Lkotlinx/serialization/descriptors/SerialDescriptor;I)Ljava/lang/String;'
+
+    @InputArtifact
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract Provider<FileSystemLocation> getInputArtifact()
+
+    @Override
+    void transform(TransformOutputs outputs) {
+        File source = inputArtifact.get().asFile
+        File destination = outputs.file(source.name)
+        rewriteZip(source.newInputStream(), destination.newOutputStream(), 'classes.jar') { byte[] jar ->
+            def patchedJar = new ByteArrayOutputStream()
+            rewriteZip(new ByteArrayInputStream(jar), patchedJar, MODEL + '$$serializer.class') { byte[] serializer ->
+                patchSerializer(serializer)
+            }
+            patchedJar.toByteArray()
+        }
+    }
+
+    private static byte[] patchSerializer(byte[] original) {
+        def serializer = new ClassNode()
+        new ClassReader(original).accept(serializer, 0)
+        MethodNode deserialize = serializer.methods.find {
+            it.name == 'deserialize' && it.desc == "(Lkotlinx/serialization/encoding/Decoder;)L${MODEL};"
+        }
+
+        // Field zero is data.id in the 1.0.0 verify_code response. Kotlin serialization
+        // generates one read in the sequential branch and another in the indexed branch.
+        List<AbstractInsnNode> idReads = deserialize?.instructions?.findAll { instruction ->
+            instruction instanceof MethodInsnNode &&
+                instruction.owner == DECODER && instruction.name == 'decodeStringElement' &&
+                instruction.desc == STRING_ELEMENT && instruction.previous?.opcode == Opcodes.ICONST_0
+        }
+        if (idReads?.size() != 2) {
+            throw new GradleException('Could not locate the two Paystack 1.0.0 transaction ID reads')
+        }
+        for (AbstractInsnNode read : idReads) {
+            deserialize.instructions.set(read, new MethodInsnNode(
+                Opcodes.INVOKESTATIC, 'com/paystack/paystack_sdk/CheckoutTransactionId', 'decodeElement',
+                "(L${DECODER};${STRING_ELEMENT.substring(1)}", false
+            ))
+        }
+        def writer = new ClassWriter(0)
+        serializer.accept(writer)
+        return writer.toByteArray()
+    }
+
+    private static void rewriteZip(InputStream source, OutputStream destination, String target, Closure<byte[]> patch) {
+        try (def input = new ZipInputStream(source); def output = new ZipOutputStream(destination)) {
+            boolean patched = false
+            for (ZipEntry entry = input.nextEntry; entry != null; entry = input.nextEntry) {
+                def copy = new ZipEntry(entry.name)
+                copy.time = entry.time
+                output.putNextEntry(copy)
+                if (entry.name == target) {
+                    output.write(patch(input.readAllBytes()))
+                    patched = true
+                } else {
+                    input.transferTo(output)
+                }
+                output.closeEntry()
+            }
+            if (!patched) {
+                throw new GradleException("Missing ${target} in Paystack 1.0.0")
+            }
+        }
+    }
+}
