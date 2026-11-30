@@ -18,6 +18,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 class PaystackSDKPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
   private lateinit var channel : MethodChannel
   private lateinit var paymentSheet: PaymentSheet
+  private var paystack: Paystack? = null
   private var activity: FlutterFragmentActivity? = null
   private lateinit var pendingResult: Result
 
@@ -60,7 +61,7 @@ class PaystackSDKPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
 
   private fun initialize(publicKey: String, enableLogging: Boolean) {
     try {
-      Paystack
+      paystack = Paystack
         .builder()
         .setPublicKey(publicKey)
         .setLoggingEnabled(enableLogging)
@@ -86,7 +87,10 @@ class PaystackSDKPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
     }
 
     try {
-      paymentSheet.launch(accessCode)
+      val initializedPaystack = checkNotNull(paystack) {
+        "Paystack must be initialized before launching checkout"
+      }
+      paymentSheet.launch(initializedPaystack, accessCode)
     } catch (e: Exception) {
       pendingResult.error("LAUNCH_ERROR", e.message, null)
       return

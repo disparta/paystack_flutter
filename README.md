@@ -13,7 +13,7 @@ Paystack Flutter SDK builds upon the recent patterns in the Android and iOS, thu
 - iOS >= 15
 - Android 
   - Minimum SDK: 24
-  - Compile SDK: 36
+  - Compile SDK: 37 or later
 
 > [!IMPORTANT]
 >
